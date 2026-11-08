@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.*;
     "spring.flyway.enabled=false", "spring.sql.init.mode=always",
     "spring.sql.init.schema-locations=classpath:business-schema.sql"
 })
-@ActiveProfiles("mysql")
 class OrderFlowIntegrationTest {
     @Autowired OrderService orders;
     @Autowired CouponService coupons;

@@ -4,7 +4,7 @@
 
 ## 快速开始
 
-需要 Node.js 20.19+ 或 22.12+、Java 21、Maven 3.6.3+；完整业务还需 MySQL 8.x。
+需要 Node.js 20.19+ 或 22.12+、Java 21、Maven 3.6.3+，以及本机 MySQL 8.x。
 
 ```powershell
 npm install
@@ -13,12 +13,13 @@ npm run dev
 
 ```powershell
 cd backend
+$env:DB_PASSWORD = "你的数据库密码"
 mvn spring-boot:run
 ```
 
-后端默认 `8082`，Vite 把 `/api` 代理到 `http://127.0.0.1:8082`。默认 `demo` profile 不连库，只提供健康检查与静态商品；完整业务使用 `mysql` profile，建库与环境变量见[快速开始](docs/快速开始.md)与[配置说明](docs/配置说明.md)。
+后端只有一份 `application.yml`，没有 profile 切换：启动即连接本机 MySQL 并执行 Flyway 迁移。`DB_PASSWORD` 必填，端口默认 `8082`，Vite 把 `/api` 代理到 `http://127.0.0.1:8082`。建库与环境变量见[快速开始](docs/快速开始.md)与[配置说明](docs/配置说明.md)。
 
-本地演示店员账号 `staff_demo / Staff123!` 由 Flyway V4 创建，仅用于验证，上线前删除或停用。
+演示店员账号 `staff_demo / Staff123!` 由 Flyway V4 在本机 MySQL 初始化，仅用于验证，上线前删除或停用。
 
 ## 页面与路由
 

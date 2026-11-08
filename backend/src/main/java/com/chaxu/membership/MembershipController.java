@@ -2,7 +2,6 @@ package com.chaxu.membership;
 
 import com.chaxu.auth.AuthService;
 import com.chaxu.common.ApiResponse;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,7 +9,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@Profile("mysql")
 public class MembershipController {
     private final MembershipService membership;
 

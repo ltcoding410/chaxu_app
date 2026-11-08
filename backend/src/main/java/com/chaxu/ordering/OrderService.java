@@ -22,7 +22,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -32,7 +31,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** 订单与模拟支付：服务端计价、锁券、支付入账写积分流水。 */
 @Service
-@Profile("mysql")
 public class OrderService {
     public record ItemView(long productId, long variantId, List<Long> optionIds, String name, String spec,
                            long price, int quantity) {}

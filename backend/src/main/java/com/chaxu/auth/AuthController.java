@@ -36,7 +36,7 @@ public class AuthController {
     }
     private AuthService service() {
         AuthService service = services.getIfAvailable();
-        if (service == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "账号服务未启用，请启动 mysql 模式并配置数据库");
+        if (service == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "账号服务未启用");
         return service;
     }
     @PostMapping("/register")

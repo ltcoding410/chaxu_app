@@ -2,7 +2,7 @@ package com.chaxu.catalog;
 
 import java.util.List;
 
-/** 商品目录读取契约：demo 返回静态样例，mysql 从数据库读取。 */
+/** 商品目录读取契约：从 MySQL 读取分类、商品、规格与选项。 */
 public interface CatalogService {
     record Category(long id, String name) {}
 

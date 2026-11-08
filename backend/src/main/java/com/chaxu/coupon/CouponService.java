@@ -7,7 +7,6 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,7 +17,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** 券模板、积分兑换与个人券；兑换在一个本地事务内完成并保证幂等。 */
 @Service
-@Profile("mysql")
 public class CouponService {
     public record Template(long id, String name, long pointsCost, long discount, long minimum, int validDays,
                            int perUserLimit, int remainingStock) {}

@@ -4,14 +4,12 @@ import com.chaxu.auth.AuthService;
 import com.chaxu.common.ApiResponse;
 import jakarta.validation.Valid;
 import java.util.List;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@Profile("mysql")
 @RequestMapping("/api/orders")
 public class OrderController {
     private final OrderService orders;
