@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import {
   ShoppingBag,
@@ -11,25 +11,31 @@ import {
 } from "lucide-vue-next";
 import { useShop } from "../stores/shop";
 import { useAuth } from "../stores/auth";
+import { money, orderStatusText, type Order } from "../data/catalog";
 const auth = useAuth();
-import { money, products } from "../data/catalog";
 const shop = useShop(),
   route = useRoute();
 const tab = computed(() =>
   route.query.tab === "products" ? "products" : "orders",
 );
-const revenue = computed(() =>
-  shop.state.orders.reduce((sum, o) => sum + o.paid, 0),
-);
-const active = computed(() =>
-  shop.state.orders.filter((o) => o.status !== "已完成"),
-);
-const nextLabel = {
-  待接单: "接单并制作",
-  制作中: "制作完成",
-  待取餐: "确认已取餐",
-  已完成: "已完成",
+const orders = computed(() => shop.adminOrders);
+const products = computed(() => shop.products);
+const revenue = computed(() => shop.adminStats.revenue);
+const active = computed(() => shop.adminStats.activeCount);
+const inSale = computed(() => shop.products.filter((product) => product.available).length);
+const nextLabel: Record<string, string> = {
+  PENDING_PAYMENT: "待顾客支付",
+  PAID: "接单并制作",
+  PREPARING: "制作完成",
+  READY: "确认已取餐",
+  COMPLETED: "已完成",
+  CANCELLED: "已取消",
 };
+const canAdvance = (order: Order) =>
+  ["PAID", "PREPARING", "READY"].includes(order.status);
+onMounted(() => {
+  if (auth.isStaff) void shop.loadAdmin();
+});
 </script>
 <template>
   <div class="standard-page">
@@ -43,22 +49,22 @@ const nextLabel = {
     </div>
     <div class="admin-demo-note">
       <CircleHelp :size="17" aria-hidden="true" /><span
-        >{{ auth.isStaff ? '已验证店员身份。当前订单和商品状态仍为本账号的本地模拟数据。' : '当前为只读浏览，处理订单与管理商品需要店员权限。' }}</span
+        >{{ auth.isStaff ? '已验证店员身份。订单、积分与商品状态均保存到服务器，模拟支付不会产生真实扣款。' : '当前为只读浏览，处理订单与管理商品需要店员权限。' }}</span
       >
     </div>
     <div class="stats-grid">
       <article>
-        <span>体验订单实付合计</span><strong>{{ money(revenue) }}</strong
+        <span>订单实付合计</span><strong>{{ money(revenue) }}</strong
         ><Coins :size="22" aria-hidden="true" />
       </article>
       <article>
-        <span>体验订单</span
-        ><strong>{{ shop.state.orders.length }}<small>单</small></strong
+        <span>订单总数</span
+        ><strong>{{ shop.adminStats.orderCount }}<small>单</small></strong
         ><ShoppingBag :size="22" aria-hidden="true" />
       </article>
       <article>
         <span>待处理订单</span
-        ><strong>{{ active.length }}<small>单</small></strong
+        ><strong>{{ active }}<small>单</small></strong
         ><Coffee :size="22" aria-hidden="true" />
       </article>
     </div>
@@ -76,10 +82,10 @@ const nextLabel = {
         <h2>订单看板</h2>
         <span class="muted">接单 → 制作 → 取餐</span>
       </div>
-      <div class="empty-state" v-if="!shop.state.orders.length">
+      <div class="empty-state" v-if="!orders.length">
         <Coffee :size="34" aria-hidden="true" />
         <h3>还没有需要处理的订单</h3>
-        <p>从顾客端完成一次模拟下单，就能在这里接单。</p>
+        <p>顾客下单并完成模拟支付后，订单会出现在这里。</p>
         <RouterLink to="/" class="button secondary"
           >前往顾客端<ArrowRight :size="16" aria-hidden="true"
         /></RouterLink>
@@ -87,7 +93,7 @@ const nextLabel = {
       <div class="table-scroll" v-else>
         <table>
           <caption class="sr-only">
-            本地体验订单
+            门店订单
           </caption>
           <thead>
             <tr>
@@ -98,28 +104,29 @@ const nextLabel = {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="o in shop.state.orders" :key="o.id">
+            <tr v-for="o in orders" :key="o.id">
               <td>
-                <strong>{{ o.pickup }}</strong>
+                <strong>{{ o.pickupCode }}</strong>
                 <p>
                   {{
-                    o.lines.map((l) => `${l.name} ×${l.quantity}`).join("、")
+                    o.items.map((l) => `${l.name} ×${l.quantity}`).join("、")
                   }}
                 </p>
+                <p v-if="o.customer" class="muted">{{ o.customer }}</p>
               </td>
               <td>{{ money(o.paid) }}</td>
               <td>
-                <span class="soft-tag">{{ o.status }}</span>
+                <span class="soft-tag">{{ orderStatusText(o.status) }}</span>
               </td>
               <td>
                 <button
                   class="button secondary"
-                  :disabled="!auth.isStaff || o.status === '已完成'"
+                  :disabled="!auth.isStaff || !canAdvance(o)"
                   @click="shop.advance(o.id)"
                 >
                   {{ nextLabel[o.status]
                   }}<Check
-                    v-if="o.status === '已完成'"
+                    v-if="!canAdvance(o)"
                     :size="15"
                     aria-hidden="true"
                   /><ArrowRight v-else :size="15" aria-hidden="true" />
@@ -134,7 +141,7 @@ const nextLabel = {
       <div class="section-heading">
         <h2>饮品在售管理</h2>
         <span class="muted"
-          >{{ products.length - shop.state.unavailable.length }} 款在售</span
+          >{{ inSale }} 款在售</span
         >
       </div>
       <div class="table-scroll">
@@ -160,7 +167,7 @@ const nextLabel = {
               <td>{{ p.category }}</td>
               <td>{{ money(p.price) }}</td>
               <td>
-                {{ shop.state.unavailable.includes(p.id) ? "已售罄" : "在售" }}
+                {{ p.available ? "在售" : "已售罄" }}
               </td>
               <td>
                 <button
@@ -168,11 +175,7 @@ const nextLabel = {
                   :disabled="!auth.isStaff"
                   @click="shop.toggleProduct(p.id)"
                 >
-                  {{
-                    shop.state.unavailable.includes(p.id)
-                      ? "恢复在售"
-                      : "标记售罄"
-                  }}
+                  {{ p.available ? "标记售罄" : "恢复在售" }}
                 </button>
               </td>
             </tr>

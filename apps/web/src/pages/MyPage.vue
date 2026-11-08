@@ -19,13 +19,16 @@ import LogoutButton from "../components/LogoutButton.vue";
 const auth = useAuth();
 const shop = useShop();
 const pending = computed(
-  () => shop.state.orders.filter((o) => o.status !== "已完成").length,
+  () =>
+    shop.orders.filter(
+      (order) => order.status !== "COMPLETED" && order.status !== "CANCELLED",
+    ).length,
 );
 const ready = computed(
-  () => shop.state.orders.filter((o) => o.status === "待取餐").length,
+  () => shop.orders.filter((order) => order.status === "READY").length,
 );
 const complete = computed(
-  () => shop.state.orders.filter((o) => o.status === "已完成").length,
+  () => shop.orders.filter((order) => order.status === "COMPLETED").length,
 );
 </script>
 <template>
@@ -49,7 +52,7 @@ const complete = computed(
       </div>
       <div class="my-assets">
         <RouterLink to="/member#points"
-          ><strong>{{ shop.state.points }}</strong
+          ><strong>{{ shop.points }}</strong
           ><span>我的积分<ChevronRight :size="13" aria-hidden="true" /></span
         ></RouterLink>
         <RouterLink to="/member#coupons"
@@ -57,7 +60,7 @@ const complete = computed(
           ><span>优惠券<ChevronRight :size="13" aria-hidden="true" /></span
         ></RouterLink>
         <RouterLink to="/orders"
-          ><strong>{{ shop.state.orders.length }}<small>单</small></strong
+          ><strong>{{ shop.orders.length }}<small>单</small></strong
           ><span>累计订单<ChevronRight :size="13" aria-hidden="true" /></span
         ></RouterLink>
       </div>
@@ -122,11 +125,10 @@ const complete = computed(
         </summary>
         <div>
           <p>
-            注册账号保存在服务器，密码经加密哈希存储。当前订单、积分和券仍是按账号隔离的浏览器体验数据，不会产生真实扣款。
+            注册账号、订单、积分和优惠券均保存在服务器，密码经加密哈希存储。当前结算为模拟支付，不会产生真实扣款。
           </p>
           <p>
-            实付每满 1 元得 1 积分；兑换券 30
-            天内有效，一单一券。清理浏览器数据会移除体验记录。
+            实付每满 1 元得 1 积分；兑换券按卡面有效期内可用，一单一券。
           </p>
         </div>
       </details>

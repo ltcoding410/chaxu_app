@@ -31,9 +31,9 @@ async function confirmLogout() {
   <Teleport to="body">
     <dialog ref="dialog" class="logout-dialog" aria-labelledby="logout-title" aria-describedby="logout-description" :aria-busy="auth.isLoggingOut" @cancel="auth.isLoggingOut && $event.preventDefault()">
       <h2 id="logout-title">退出当前账号？</h2>
-      <p id="logout-description">退出后将隐藏当前账号的订单、积分和优惠券，同一浏览器的其他页面也会同步登录状态。</p>
+      <p id="logout-description">退出后将隐藏当前账号的订单、积分和优惠券，同一浏览器的其他页面也会同步登录状态。订单与积分保存在服务器，不会丢失。</p>
       <p v-if="shop.count">购物袋中的 {{ shop.count }} 件饮品会在本机保留，下次登录此账号可继续选购。</p>
-      <p v-if="shop.state.orders.some(order => order.status !== '已完成')">你还有未完成的体验订单。退出不会取消订单，再次登录此账号可查看取餐信息。</p>
+      <p v-if="shop.orders.some(order => order.status !== 'COMPLETED' && order.status !== 'CANCELLED')">你还有未完成的订单。退出不会取消订单，再次登录此账号可查看取餐信息。</p>
       <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
       <div class="logout-actions">
         <button class="button secondary" autofocus :disabled="auth.isLoggingOut" @click="dialog?.close()">暂不退出</button>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   ArrowRight,
@@ -14,21 +14,20 @@ import {
   Ticket,
   ChevronRight,
 } from "lucide-vue-next";
-import {
-  categories,
-  money,
-  products,
-  templates,
-  type Product,
-} from "../data/catalog";
+import { money, type Product, type ProductOption } from "../data/catalog";
 import TeaCup from "../components/TeaCup.vue";
 import { useShop } from "../stores/shop";
 const route = useRoute(),
   router = useRouter(),
   shop = useShop();
+const categories = computed(() => [
+  "全部饮品",
+  "人气推荐",
+  ...shop.categories.map((item) => item.name),
+]);
 const category = computed(() =>
   typeof route.query.category === "string" &&
-  categories.includes(route.query.category)
+  categories.value.includes(route.query.category)
     ? route.query.category
     : "全部饮品",
 );
@@ -43,7 +42,7 @@ watch(
   },
 );
 const filtered = computed(() =>
-  products.filter(
+  shop.products.filter(
     (p) =>
       (category.value === "全部饮品" ||
         (category.value === "人气推荐"
@@ -53,50 +52,93 @@ const filtered = computed(() =>
   ),
 );
 const selected = ref<Product | null>(null),
-  size = ref("标准杯"),
-  temperature = ref("正常冰"),
-  sugar = ref("五分糖"),
-  topping = ref("不加料");
+  variantId = ref(0),
+  optionIds = ref<Record<string, number>>({});
 const modal = ref<HTMLDialogElement>(),
   checkoutModal = ref<HTMLDialogElement>();
-const couponTemplate = (id: number) => templates.find((t) => t.id === id)!;
-const couponId = ref(""),
+const couponId = ref<number | null>(null),
   busy = ref(false);
+const variants = computed(() => selected.value?.variants ?? []);
+const optionGroups = computed(() => {
+  const groups: { label: string; note?: string; options: ProductOption[] }[] = [];
+  for (const option of selected.value?.options ?? []) {
+    let group = groups.find((item) => item.label === option.group);
+    if (!group) {
+      group = { label: option.group, options: [] };
+      groups.push(group);
+    }
+    group.options.push(option);
+  }
+  for (const group of groups) {
+    const extra = group.options.find((option) => option.price > 0);
+    if (extra) group.note = `${extra.name} +${extra.price / 100} 元`;
+  }
+  return groups;
+});
+const currentVariant = computed(() =>
+  variants.value.find((variant) => variant.id === variantId.value),
+);
+const chosen = computed(() =>
+  optionGroups.value
+    .map((group) => group.options.find((option) => option.id === optionIds.value[group.label]))
+    .filter((option): option is ProductOption => !!option),
+);
 const unitPrice = computed(
   () =>
-    (selected.value?.price || 0) +
-    (size.value === "加大杯" ? 300 : 0) +
-    (topping.value === "珍珠" ? 200 : 0),
+    (currentVariant.value?.price ?? selected.value?.price ?? 0) +
+    chosen.value.reduce((sum, option) => sum + option.price, 0),
 );
-const discount = computed(() => {
-  const c = shop.availableCoupons.find((c) => c.id === couponId.value);
-  return templates.find((t) => t.id === c?.templateId)?.discount || 0;
+const specText = computed(() =>
+  [currentVariant.value?.name, ...chosen.value.map((option) => option.name)]
+    .filter(Boolean)
+    .join(" / "),
+);
+const sizeNote = computed(() => {
+  const first = variants.value[0],
+    last = variants.value[variants.value.length - 1];
+  if (!first || !last || last.price <= first.price) return "";
+  return `${last.name} +${(last.price - first.price) / 100} 元`;
 });
-async function configure(product: Product) {
+const discount = computed(
+  () => shop.availableCoupons.find((coupon) => coupon.id === couponId.value)?.discount ?? 0,
+);
+function configure(product: Product) {
   selected.value = product;
-  size.value = "标准杯";
-  temperature.value = "正常冰";
-  sugar.value = "五分糖";
-  topping.value = "不加料";
-  await nextTick();
+  variantId.value = product.variants[0]?.id ?? 0;
+  const next: Record<string, number> = {};
+  for (const option of product.options) {
+    if (next[option.group]) continue;
+    const preferred: Record<string, string> = {
+      温度: "正常冰",
+      甜度: "五分糖",
+      加料: "不加料",
+    };
+    next[option.group] =
+      product.options.find(
+        (item) => item.group === option.group && item.name === preferred[option.group],
+      )?.id ?? option.id;
+  }
+  optionIds.value = next;
   modal.value?.showModal();
 }
 async function add() {
-  if (!selected.value) return;
-  const spec = [size.value, temperature.value, sugar.value, topping.value].join(
-    " / ",
-  );
-  await shop.add({
-    key: `${selected.value.id}-${spec}`,
+  if (!selected.value || !variantId.value) return;
+  const added = await shop.add({
+    key: `${selected.value.id}-${variantId.value}-${chosen.value
+      .map((option) => option.id)
+      .sort((a, b) => a - b)
+      .join("-")}`,
     productId: selected.value.id,
+    variantId: variantId.value,
+    optionIds: chosen.value.map((option) => option.id),
     name: selected.value.name,
-    spec,
+    spec: specText.value,
     price: unitPrice.value,
   });
-  modal.value?.close();
+  if (added) modal.value?.close();
 }
 function openCheckout() {
-  couponId.value = "";
+  couponId.value = null;
   checkoutModal.value?.showModal();
 }
 async function pay() {
@@ -111,20 +153,6 @@ async function pay() {
     busy.value = false;
   }
 }
-const choices = computed(() => [
-  { label: "杯型", model: size, options: ["标准杯", "加大杯"] },
-  {
-    label: "温度",
-    model: temperature,
-    options: ["正常冰", "少冰", "去冰", "热饮"],
-  },
-  {
-    label: "甜度",
-    model: sugar,
-    options: ["标准糖", "五分糖", "三分糖", "不另加糖"],
-  },
-  { label: "加料", model: topping, options: ["不加料", "珍珠"] },
-]);
 </script>
 <template>
   <div class="menu-layout">
@@ -136,7 +164,7 @@ const choices = computed(() => [
           >
           <h1>把日常，<br />泡成喜欢的样子。</h1>
           <p>一缕原叶茶香，一口鲜醇好奶。<br />今天的好心情，从这一杯开始。</p>
-          <button class="hero-action" @click="configure(products[1]!)">
+          <button class="hero-action" @click="shop.products[1] && configure(shop.products[1])">
             尝一口山野栀子青<ArrowRight :size="17" aria-hidden="true" /></button
           ><span class="hero-bottom">好原叶 / 好鲜奶 / 好一杯</span>
         </div>
@@ -201,7 +229,7 @@ const choices = computed(() => [
                 >{{ product.badge }}</span
               ><span
                 class="sold-out"
-                v-if="shop.state.unavailable.includes(product.id)"
+                v-if="!product.available"
                 >暂时售罄</span
               >
             </div>
@@ -213,7 +241,7 @@ const choices = computed(() => [
                 <strong>{{ money(product.price) }}<small>起</small></strong
                 ><button
                   class="add-button"
-                  :disabled="shop.state.unavailable.includes(product.id)"
+                  :disabled="!product.available"
                   :aria-label="`选择${product.name}规格`"
                   @click="configure(product)"
                 >
@@ -258,7 +286,7 @@ const choices = computed(() => [
             v-if="shop.count"
             class="text-button"
             @click="
-              shop.state.cart = [];
+              shop.clear();
               shop.tell('购物袋已清空');
             "
           >
@@ -271,7 +299,7 @@ const choices = computed(() => [
           <span>挑一杯喜欢的，犒劳一下自己。</span>
         </div>
         <div v-else class="bag-lines">
-          <div class="bag-line" v-for="line in shop.state.cart" :key="line.key">
+          <div class="bag-line" v-for="line in shop.cart" :key="line.key">
             <h3>{{ line.name }}</h3>
             <p>{{ line.spec }}</p>
             <div>
@@ -317,7 +345,7 @@ const choices = computed(() => [
         <span class="promo-link">探索会员权益<ArrowUpRightIcon /></span
       ></RouterLink>
       <p class="rail-note">
-        本地体验 · 无真实支付<br />积分与订单仅保存在当前浏览器
+        模拟支付 · 无真实扣款<br />订单、积分与优惠券已保存到服务器
       </p>
     </aside>
   </div>
@@ -341,23 +369,39 @@ const choices = computed(() => [
       </div>
       <h2 id="spec-title">{{ selected.name }}</h2>
       <p class="muted">{{ selected.description }}</p>
-      <fieldset v-for="group in choices" :key="group.label">
+      <fieldset v-if="variants.length">
         <legend>
-          {{ group.label
-          }}<span v-if="group.label === '杯型'">加大杯 +3 元</span
-          ><span v-if="group.label === '加料'">珍珠 +2 元</span>
+          杯型<span v-if="sizeNote">{{ sizeNote }}</span>
+        </legend>
+        <div class="option-row">
+          <label
+            v-for="variant in variants"
+            :key="variant.id"
+            class="option-chip"
+            ><input
+              type="radio"
+              name="杯型"
+              :value="variant.id"
+              v-model="variantId"
+            /><span>{{ variant.name }}</span></label
+          >
+        </div>
+      </fieldset>
+      <fieldset v-for="group in optionGroups" :key="group.label">
+        <legend>
+          {{ group.label }}<span v-if="group.note">{{ group.note }}</span>
         </legend>
         <div class="option-row">
           <label
             v-for="option in group.options"
-            :key="option"
+            :key="option.id"
             class="option-chip"
             ><input
               type="radio"
               :name="group.label"
-              :value="option"
-              v-model="group.model.value"
-            /><span>{{ option }}</span></label
+              :value="option.id"
+              v-model="optionIds[group.label]"
+            /><span>{{ option.name }}</span></label
           >
         </div>
       </fieldset>
@@ -387,35 +431,34 @@ const choices = computed(() => [
     <h2 id="checkout-title">到店自取 · 城市花园店</h2>
     <p class="muted">约 10–15 分钟，制作完成后到店取茶。</p>
     <div class="checkout-lines">
-      <p v-for="line in shop.state.cart" :key="line.key">
+      <p v-for="line in shop.cart" :key="line.key">
         <span>{{ line.name }} × {{ line.quantity }}</span
         ><strong>{{ money(line.price * line.quantity) }}</strong>
       </p>
     </div>
     <label class="field-label" for="coupon">使用优惠券</label
     ><select id="coupon" v-model="couponId">
-      <option value="">不使用优惠券</option>
+      <option :value="null">不使用优惠券</option>
       <option
         v-for="c in shop.availableCoupons"
         :key="c.id"
         :value="c.id"
-        :disabled="shop.total < couponTemplate(c.templateId).minimum"
+        :disabled="shop.total < c.minimum"
       >
-        {{ couponTemplate(c.templateId).name }} ·
-        {{ couponTemplate(c.templateId).description }}减
-        {{ money(couponTemplate(c.templateId).discount) }}
+        {{ c.name }} · 满 {{ c.minimum / 100 }} 元可用 · 减
+        {{ money(c.discount) }}
       </option>
     </select>
     <p class="checkout-discount">
       优惠抵扣 <strong>−{{ money(discount) }}</strong>
     </p>
     <p class="demo-explanation">
-      此为模拟结算，不会产生真实扣款。完成后可在“我的订单”查看取餐码和制作进度。
+      此为模拟支付，不会产生真实扣款。完成后可在“我的订单”查看取餐码和制作进度。
     </p>
     <div class="dialog-footer">
       <strong>{{ money(shop.total - discount) }}</strong
       ><button class="button primary" :disabled="busy" @click="pay">
-        {{ busy ? "提交中…" : "确认模拟下单"
+        {{ busy ? "提交中…" : "确认模拟支付"
         }}<ArrowRight :size="17" aria-hidden="true" />
       </button>
     </div>

@@ -1,68 +1,73 @@
 # 茶序 CHAXU · 奶茶店点单系统
 
-Vue 3 + TypeScript + Pinia + Vue Router 的顾客端与门店工作台，以及 Java 21 / Spring Boot 后端骨架。按 `项目实施方案.md` 实现第一版框架。注册登录已接入 Spring Boot 与 MySQL，购物、订单、积分和券仍为按账号隔离的本地模拟数据，无真实支付。详见 [注册登录与本地联调](docs/注册登录与本地联调.md)。
+单门店、到店自取的奶茶点单系统：Vue 3 + TypeScript + Pinia 顾客端与门店工作台，Java 21 / Spring Boot 3.5 后端，MySQL 持久化。注册登录、商品目录、下单、积分、优惠券与门店处理均已接入后端；结算为明确标注的模拟支付，不产生真实扣款。
 
-## 启动界面
+## 快速开始
 
-注册登录需要先运行 mysql 模式的后端（`SERVER_PORT=8080`）；Vite 默认将 `/api` 代理到该端口，完整启动参数见上面的联调文档。
-
-需要 Node.js 20.19+ 或 22.12+（本地验证使用 Node.js 24）。
+需要 Node.js 20.19+ 或 22.12+、Java 21、Maven 3.6.3+；完整业务还需 MySQL 8.x。
 
 ```powershell
 npm install
 npm run dev
 ```
 
-打开终端显示的 Local 地址。未填写 FRONTEND_PORT 时由 Vite 使用默认空闲端口。路由：
-
-- `/`：商品分类、搜索、规格定制、购物袋与模拟结算。
-- `/me`：顾客“我的”个人中心，汇总积分、优惠券、订单与取餐说明。
-- `/member`：从“我的”进入的会员权益页，包含积分兑换、券包与积分流水。
-- `/orders`：订单筛选、取餐码、制作状态与再次点单。
-- `/login`：顾客和员工共用的注册登录页，注册仅分配顾客角色。
-- `/staff/login`：独立店员入口，提供登录及只读工作台浏览。
-- `/admin`：公开只读工作台布局，操作本地演示数据需要 STAFF / ADMIN 权限。
-
-体验流程：选饮品并加入购物袋 → 去结算 → 确认模拟下单 → 会员中心查看积分或兑换券 → 下一单使用优惠券 → 工作台推进制作和取餐。数据按当前浏览器保存，兑换券有效期 30 天，每种最多兑换 3 张。
-
-顾客导航固定为“在线点单 / 我的订单 / 我的”，不提供工作台入口。门店人员单独访问 `/staff/login`。账号身份使用服务端 Session；游客可浏览页面，购物时引导登录，门店操作验证员工权限。
-
-前后端联调前可复制 `.env.example` 为 `.env.local`，按需填写前端端口和后端代理地址。界面已能独立运行，不需要先配置 MySQL 或 Nginx。
-
-## 后端
-
-需要 Java 21 与 Maven 3.6.3+。
-
 ```powershell
 cd backend
-mvn test
 mvn spring-boot:run
 ```
 
-默认 demo profile 不连接数据库，后端端口不填写时随机分配，查看启动日志获取地址。GET `/api/health` 和 `/api/products` 可访问。demo 下账号接口返回未启用提示。mysql 模式支持注册登录，后台 API 按角色保护，具体业务边界见 [接口与接入说明](docs/接口与接入说明.md)。
+后端默认 `8082`，Vite 把 `/api` 代理到 `http://127.0.0.1:8082`。默认 `demo` profile 不连库，只提供健康检查与静态商品；完整业务使用 `mysql` profile，建库与环境变量见[快速开始](docs/快速开始.md)与[配置说明](docs/配置说明.md)。
 
-mysql profile 必须先自行创建 utf8mb4 数据库，并通过 IDE 或系统环境变量设置 `SPRING_PROFILES_ACTIVE=mysql`、`DB_URL`、`DB_USERNAME`、`DB_PASSWORD` 和 `SERVER_PORT`。`backend/.env.example` 只是说明文件，不自动读取。Flyway 执行 V1 表结构、V2 初始角色/商品/券模板及 V3 登录账号迁移；不会导入浏览器演示数据。
+本地演示店员账号 `staff_demo / Staff123!` 由 Flyway V4 创建，仅用于验证，上线前删除或停用。
 
-## 文件结构
+## 页面与路由
+
+| 路由 | 说明 |
+| --- | --- |
+| `/` | 商品分类、搜索、规格定制、购物袋与模拟结算 |
+| `/me` | 顾客个人中心：积分、券、订单与取餐说明 |
+| `/member` | 会员权益：积分兑换、券包与积分流水 |
+| `/orders` | 订单筛选、取餐码、制作状态与再次点单 |
+| `/login` | 顾客与员工共用登录页，注册仅授予顾客角色 |
+| `/staff/login` | 店员专属入口 |
+| `/admin` | 门店工作台：推进订单、商品上下架，需 STAFF / ADMIN |
+
+顾客端不展示工作台入口；门店操作由服务端校验 Session 与角色，前端限制不能替代后端权限。
+
+## 文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [docs/README.md](docs/README.md) | 文档索引、状态与维护约定 |
+| [快速开始](docs/快速开始.md) | 环境要求、启动命令、端口表 |
+| [配置说明](docs/配置说明.md) | 环境变量与端口矩阵 |
+| [部署指南](docs/部署指南.md) | Ubuntu 裸机 Nginx 8080、VMware NAT 端口转发 |
+| [数据库与迁移](docs/数据库与迁移.md) | 建库、Flyway V1–V4、备份恢复 |
+| [接口与接入说明](docs/接口与接入说明.md) | 接口路径、字段、错误码 |
+| [注册登录与本地联调](docs/注册登录与本地联调.md) | 认证实现与联调排障 |
+| [测试与验收](docs/测试与验收.md) | 测试命令与验收清单 |
+
+[DESIGN.md](DESIGN.md) 记录页面视觉与交互约定，[PRODUCT.md](PRODUCT.md) 记录产品定位。历史文档在 [docs/history/](docs/history/)。
+
+## 技术栈与目录
 
 ```text
 apps/web/src/
   components/     茶杯视觉组件
   pages/          点单、会员、订单、管理端页面
-  stores/         本地演示业务状态
-  data/           商品与券模板
+  stores/         购物袋、会员、订单与门店状态
+  data/           共享类型与金额格式化
   styles.css      统一设计变量及响应式样式
 backend/
   src/main/java/com/chaxu/
-    auth/ catalog/ ordering/ payment/ membership/ coupon/ reporting/ common/
-  src/main/resources/db/migration/
-deploy/           待填写的 Nginx 模板与部署说明
-docs/             接口与后续接入边界
+    admin/ auth/ catalog/ ordering/ payment/ membership/ coupon/ reporting/ common/
+  src/main/resources/db/migration/    Flyway V1–V4
+docs/             项目文档
 ```
 
-首期将顾客端与后台放在一个前端工程的不同路由，复用状态和设计系统；后续可以拆成两个独立应用，不影响后端模块边界。使用自定义轻量组件实现视觉设计，暂未引入 Vant / Element Plus，避免两套组件库增加首期体积。
+前端为单一工程的不同路由，复用状态与设计系统；使用自研轻量组件，未引入 Vant / Element Plus。
 
-## 构建与检查
+## 构建与测试
 
 ```powershell
 npm run build
@@ -70,6 +75,14 @@ cd backend
 mvn test
 ```
 
-本次验收细节与尚未接入的功能见 [框架验收记录](docs/框架验收记录.md)。
+前端构建产物为仓库根目录 `dist/`（`index.html` + `assets/`）。后端测试使用 H2 内存库，共 4 个测试类，明细见[测试与验收](docs/测试与验收.md)。
 
-`DESIGN.md` 记录页面视觉和交互约定。Nginx 监听端口、服务器名称、静态文件目录、后端地址与端口均在 `deploy/nginx.conf.template` 中以占位符保留，填写并检查后才可使用。当前阶段不配置真实支付或修改本机已有数据库/Nginx 服务。
+## 部署
+
+生产采用 **Ubuntu 裸机**：系统 Nginx 对外 `8080`，`/api/` 反向代理到后端 `127.0.0.1:8082`，JDK 运行 jar，本机 MySQL。完整站点配置、systemd、验证与回滚见[部署指南](docs/部署指南.md)。
+
+本地虚拟机验证用 VMware NAT + 端口转发（VMnet8，宿主 8080 → 虚拟机 8080），本机通过 `http://127.0.0.1:8080` 访问，步骤同样在部署指南中。
+
+> 仓库不再包含 Docker/Compose 方案：原 `deploy/` 目录与根目录 `.dockerignore` 已移至 `D:\ltcoding\docker_test\deploy`，与本项目部署无关。
+
+上线前至少完成：删除演示账号、配置 HTTPS 并把 `SESSION_COOKIE_SECURE` 改为 `true`、数据库定时备份。当前结算为模拟支付；退款、超时自动关单、审计与营销后台仍待实现。

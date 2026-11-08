@@ -1,101 +1,33 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
-import { products, templates } from "../data/catalog";
+import type {
+  AdminStats,
+  CartLine,
+  Category,
+  Coupon,
+  CouponTemplate,
+  Ledger,
+  Order,
+  Product,
+} from "../data/catalog";
 import { api, useAuth } from "./auth";
-export interface CartLine {
-  key: string;
-  productId: number;
-  name: string;
-  spec: string;
-  price: number;
-  quantity: number;
-}
-export interface Coupon {
-  id: string;
-  templateId: number;
-  expiresAt: number;
-  used: boolean;
-}
-export interface Order {
-  id: string;
-  pickup: string;
-  time: number;
-  lines: CartLine[];
-  total: number;
-  paid: number;
-  discount: number;
-  earned: number;
-  status: "待接单" | "制作中" | "待取餐" | "已完成";
-}
-interface Ledger {
-  id: string;
-  label: string;
-  amount: number;
-  time: number;
-}
-interface State {
-  points: number;
-  cart: CartLine[];
-  coupons: Coupon[];
-  orders: Order[];
-  ledger: Ledger[];
-  unavailable: number[];
-}
-const initial = (): State => ({
-  points: 120,
-  cart: [],
-  coupons: [],
-  orders: [],
-  ledger: [{ id: "welcome", label: "体验积分", amount: 120, time: Date.now() }],
-  unavailable: [],
-});
-function restore(key: string): State {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) || "null");
-    if (
-      value &&
-      Number.isFinite(value.points) &&
-      ["cart", "coupons", "orders", "ledger", "unavailable"].every((k) =>
-        Array.isArray(value[k]),
-      )
-    )
-      return value;
-  } catch {
-    /* 存储不可用时使用内存演示 */
-  }
-  return initial();
-}
+
 export const useShop = defineStore("shop", () => {
   const auth = useAuth();
-  const guest = (): State => ({ ...initial(), points: 0, ledger: [] });
-  const state = ref<State>(guest());
-  const storageKey = () => auth.user ? `chaxu-demo-user-${auth.user.id}` : "";
-  watch(() => auth.user?.id, () => {
-    state.value = auth.user ? restore(storageKey()) : guest();
-  }, { flush: "sync", immediate: true });
+  const products = ref<Product[]>([]);
+  const categories = ref<Category[]>([]);
+  const templates = ref<CouponTemplate[]>([]);
+  const cart = ref<CartLine[]>([]);
+  const points = ref(0);
+  const ledger = ref<Ledger[]>([]);
+  const coupons = ref<Coupon[]>([]);
+  const orders = ref<Order[]>([]);
+  const adminOrders = ref<Order[]>([]);
+  const adminStats = ref<AdminStats>({ revenue: 0, orderCount: 0, activeCount: 0 });
   const notice = ref("");
-  let timer: ReturnType<typeof setTimeout>;
   const storageWarning = ref("");
-  watch(
-    state,
-    (value) => {
-      try {
-        if (auth.user) localStorage.setItem(storageKey(), JSON.stringify(value));
-      } catch {
-        storageWarning.value = "浏览器存储不可用，本次体验仅在当前页面保留。";
-      }
-    },
-    { deep: true, flush: "sync" },
-  );
-  const total = computed(() =>
-    state.value.cart.reduce((sum, line) => sum + line.price * line.quantity, 0),
-  );
-  const count = computed(() =>
-    state.value.cart.reduce((sum, line) => sum + line.quantity, 0),
-  );
-  const availableCoupons = computed(() =>
-    state.value.coupons.filter((c) => !c.used && c.expiresAt > Date.now()),
-  );
+
+  let timer: ReturnType<typeof setTimeout>;
   function tell(message: string) {
     notice.value = message;
     clearTimeout(timer);
@@ -103,118 +35,269 @@ export const useShop = defineStore("shop", () => {
       notice.value = "";
     }, 4000);
   }
-  async function allowed() {
-    try { return await auth.shoppingAccess(); }
-    catch (error) { tell(error instanceof Error ? error.message : "暂时无法验证登录状态，请重试。"); return false; }
+
+  const total = computed(() =>
+    cart.value.reduce((sum, line) => sum + line.price * line.quantity, 0),
+  );
+  const count = computed(() =>
+    cart.value.reduce((sum, line) => sum + line.quantity, 0),
+  );
+  const availableCoupons = computed(() =>
+    coupons.value.filter((coupon) => coupon.status === "AVAILABLE" && coupon.expiresAt > Date.now()),
+  );
+
+  const cartStorageKey = () => (auth.user ? `chaxu-cart-${auth.user.id}` : "");
+  function restoreCart(): CartLine[] {
+    try {
+      const value = JSON.parse(localStorage.getItem(cartStorageKey()) || "[]");
+      if (Array.isArray(value))
+        return value.filter(
+          (line) =>
+            line && typeof line.key === "string" && Number.isFinite(line.quantity) && line.quantity > 0,
+        );
+    } catch {
+      /* 存储不可用时使用内存购物袋 */
+    }
+    return [];
   }
+  watch(
+    cart,
+    (value) => {
+      try {
+        if (auth.user) localStorage.setItem(cartStorageKey(), JSON.stringify(value));
+      } catch {
+        storageWarning.value = "浏览器存储不可用，购物袋仅在当前页面保留。";
+      }
+    },
+    { deep: true, flush: "sync" },
+  );
+
+  async function loadCatalog() {
+    try {
+      const [productList, categoryList] = await Promise.all([
+        api<Product[]>("/api/products"),
+        api<Category[]>("/api/categories"),
+      ]);
+      products.value = productList;
+      categories.value = categoryList;
+      storageWarning.value = "";
+    } catch {
+      products.value = [];
+      categories.value = [];
+      storageWarning.value = "商品目录暂时无法加载，请确认后端已启动并监听 8082 端口。";
+      return;
+    }
+    try {
+      templates.value = await api<CouponTemplate[]>("/api/coupon-templates");
+    } catch {
+      templates.value = [];
+    }
+  }
+  void loadCatalog();
+
+  async function refreshMember() {
+    if (!auth.user) {
+      points.value = 0;
+      ledger.value = [];
+      coupons.value = [];
+      return;
+    }
+    try {
+      const [pointsView, couponList] = await Promise.all([
+        api<{ points: number; ledger: Ledger[] }>("/api/me/points"),
+        api<Coupon[]>("/api/me/coupons"),
+      ]);
+      points.value = pointsView.points;
+      ledger.value = pointsView.ledger;
+      coupons.value = couponList;
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "会员信息加载失败，请稍后重试。");
+    }
+  }
+
+  async function refreshOrders() {
+    if (!auth.user) {
+      orders.value = [];
+      return;
+    }
+    try {
+      orders.value = await api<Order[]>("/api/orders");
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "订单加载失败，请稍后重试。");
+    }
+  }
+
+  async function loadAdmin() {
+    if (!auth.isStaff) return;
+    try {
+      const [list, stats] = await Promise.all([
+        api<Order[]>("/api/admin/orders"),
+        api<AdminStats>("/api/admin/stats"),
+      ]);
+      adminOrders.value = list;
+      adminStats.value = stats;
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "门店数据加载失败，请稍后重试。");
+    }
+  }
+
+  watch(
+    () => auth.user?.id,
+    (id) => {
+      cart.value = id ? restoreCart() : [];
+      if (!id) {
+        points.value = 0;
+        ledger.value = [];
+        coupons.value = [];
+        orders.value = [];
+        adminOrders.value = [];
+        adminStats.value = { revenue: 0, orderCount: 0, activeCount: 0 };
+        return;
+      }
+      void refreshMember();
+      void refreshOrders();
+      if (auth.isStaff) void loadAdmin();
+    },
+    { flush: "sync", immediate: true },
+  );
+
+  async function allowed() {
+    try {
+      return await auth.shoppingAccess();
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "暂时无法验证登录状态，请重试。");
+      return false;
+    }
+  }
+
   async function add(line: Omit<CartLine, "quantity">) {
     if (!await allowed()) return false;
-    if (state.value.unavailable.includes(line.productId))
-      return tell("这款饮品暂时售罄，请选择其他饮品。");
-    const found = state.value.cart.find((x) => x.key === line.key);
+    const product = products.value.find((item) => item.id === line.productId);
+    if (!product?.available) return tell("这款饮品暂时售罄，请选择其他饮品。");
+    const found = cart.value.find((item) => item.key === line.key);
     if (found) found.quantity += 1;
-    else state.value.cart.push({ ...line, quantity: 1 });
+    else cart.value.push({ ...line, quantity: 1 });
     tell(`已加入 ${line.name}`);
+    return true;
   }
-  async function quantity(key: string, delta: number) {
-    if (!await allowed()) return;
-    const line = state.value.cart.find((x) => x.key === key);
+
+  function quantity(key: string, delta: number) {
+    const line = cart.value.find((item) => item.key === key);
     if (!line) return;
     line.quantity += delta;
-    state.value.cart = state.value.cart.filter((x) => x.quantity > 0);
+    cart.value = cart.value.filter((item) => item.quantity > 0);
   }
-  async function redeem(id: number) {
-    if (!await allowed()) return;
-    const t = templates.find((x) => x.id === id);
-    if (!t || state.value.points < t.cost)
-      return tell("积分不足，再喝一杯好茶积攒积分吧。");
-    if (state.value.coupons.filter((c) => c.templateId === id).length >= 3)
-      return tell("每种体验券最多兑换 3 张。");
-    state.value.points -= t.cost;
-    state.value.coupons.push({
-      id: crypto.randomUUID(),
-      templateId: id,
-      expiresAt: Date.now() + 30 * 86400000,
-      used: false,
-    });
-    state.value.ledger.unshift({
-      id: crypto.randomUUID(),
-      label: `兑换「${t.name}」`,
-      amount: -t.cost,
-      time: Date.now(),
-    });
-    tell("兑换成功，优惠券已放入你的券包。");
+
+  function clear() {
+    cart.value = [];
   }
-  async function checkout(couponId: string) {
+
+  async function redeem(templateId: number) {
     if (!await allowed()) return false;
-    if (!count.value) return false;
-    if (
-      state.value.cart.some(
-        (l) =>
-          state.value.unavailable.includes(l.productId) ||
-          !products.some((p) => p.id === l.productId),
-      )
-    ) {
+    const template = templates.value.find((item) => item.id === templateId);
+    if (!template) return tell("优惠券模板不存在。");
+    try {
+      const result = await api<{ coupon: Coupon; points: number }>("/api/coupon-redemptions", {
+        requestId: crypto.randomUUID(),
+        templateId,
+      });
+      points.value = result.points;
+      await Promise.all([refreshMember(), loadCatalog()]);
+      tell(`兑换成功，「${result.coupon.name}」已放入券包。`);
+      return true;
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "兑换失败，请稍后重试。");
+      return false;
+    }
+  }
+
+  async function checkout(couponId: number | null) {
+    if (!await allowed()) return false;
+    if (!cart.value.length) return false;
+    if (cart.value.some((line) => !products.value.find((item) => item.id === line.productId)?.available)) {
       tell("购物袋中有售罄饮品，请先移除。");
       return false;
     }
-    const coupon = availableCoupons.value.find((c) => c.id === couponId);
-    const template = templates.find((t) => t.id === coupon?.templateId);
-    if (couponId && (!coupon || !template || total.value < template.minimum)) {
-      tell("这张券暂不满足使用条件，请重新选择。");
+    try {
+      const created = await api<Order>("/api/orders", {
+        requestId: crypto.randomUUID(),
+        couponId: couponId ?? null,
+        items: cart.value.map((line) => ({
+          productId: line.productId,
+          variantId: line.variantId,
+          optionIds: line.optionIds,
+          quantity: line.quantity,
+        })),
+      });
+      const paid = await api<Order>(`/api/orders/${created.id}/mock-payment`, {});
+      if (paid.status === "CANCELLED") {
+        await refreshOrders();
+        tell("订单支付超时已关闭，请重新下单。");
+        return false;
+      }
+      cart.value = [];
+      await Promise.all([refreshOrders(), refreshMember()]);
+      tell(`模拟支付成功，获得 ${paid.earned} 积分。`);
+      return true;
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "下单失败，请稍后重试。");
       return false;
     }
-    const discount = template?.discount || 0;
-    const paid = Math.max(0, total.value - discount);
-    const earned = Math.floor(paid / 100);
-    const order: Order = {
-      id: crypto.randomUUID(),
-      pickup: `A${String(state.value.orders.length + 1).padStart(3, "0")}`,
-      time: Date.now(),
-      lines: structuredClone(state.value.cart.map((x) => ({ ...x }))),
-      total: total.value,
-      paid,
-      discount,
-      earned,
-      status: "待接单",
-    };
-    state.value.orders.unshift(order);
-    if (coupon) coupon.used = true;
-    state.value.points += earned;
-    state.value.ledger.unshift({
-      id: crypto.randomUUID(),
-      label: `订单 ${order.pickup} 消费积分`,
-      amount: earned,
-      time: Date.now(),
-    });
-    state.value.cart = [];
-    tell(`模拟下单成功，获得 ${earned} 积分。`);
-    return true;
   }
+
   async function staffAllowed() {
-    if (!auth.isStaff) { tell("仅授权店员可以管理门店。"); return false; }
+    if (!auth.isStaff) {
+      tell("仅授权店员可以管理门店。");
+      return false;
+    }
     if (auth.isLoggingOut) return false;
     const expected = auth.user?.id;
-    try { await api("/api/admin/access", {}); return !auth.isLoggingOut && auth.isStaff && auth.user?.id === expected; }
-    catch (error) { tell(error instanceof Error ? error.message : "无法验证店员权限。"); return false; }
+    try {
+      await api("/api/admin/access", {});
+      return !auth.isLoggingOut && auth.isStaff && auth.user?.id === expected;
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "无法验证店员权限。");
+      return false;
+    }
   }
-  async function advance(id: string) {
+
+  async function advance(id: number) {
     if (!auth.isStaff) return tell("仅授权店员可以处理订单。");
     if (!await staffAllowed()) return;
-    const order = state.value.orders.find((o) => o.id === id);
-    const steps: Order["status"][] = ["待接单", "制作中", "待取餐", "已完成"];
-    if (order && order.status !== "已完成")
-      order.status = steps[steps.indexOf(order.status) + 1]!;
+    try {
+      await api(`/api/admin/orders/${id}/advance`, {});
+      await Promise.all([loadAdmin(), refreshOrders()]);
+      tell("订单状态已更新。");
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "订单处理失败，请稍后重试。");
+    }
   }
+
   async function toggleProduct(id: number) {
     if (!auth.isStaff) return tell("仅授权店员可以管理商品。");
     if (!await staffAllowed()) return;
-    state.value.unavailable = state.value.unavailable.includes(id)
-      ? state.value.unavailable.filter((x) => x !== id)
-      : [...state.value.unavailable, id];
+    const product = products.value.find((item) => item.id === id);
+    if (!product) return;
+    try {
+      await api(`/api/admin/products/${id}/availability`, { available: !product.available });
+      await Promise.all([loadCatalog(), loadAdmin()]);
+      tell(product.available ? "已标记售罄。" : "已恢复在售。");
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "商品状态更新失败，请稍后重试。");
+    }
   }
+
   return {
-    state,
+    products,
+    categories,
+    templates,
+    cart,
+    points,
+    ledger,
+    coupons,
+    orders,
+    adminOrders,
+    adminStats,
     notice,
     storageWarning,
     total,
@@ -223,9 +306,13 @@ export const useShop = defineStore("shop", () => {
     tell,
     add,
     quantity,
+    clear,
     redeem,
     checkout,
     advance,
     toggleProduct,
+    loadAdmin,
+    refreshOrders,
+    refreshMember,
   };
 });

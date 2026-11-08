@@ -80,10 +80,10 @@ function leaveStaff() {
           }}
           <span
             v-if="
-              !staffArea && link.to === '/orders' && shop.state.orders.length
+              !staffArea && link.to === '/orders' && shop.orders.length
             "
             class="nav-count"
-            >{{ shop.state.orders.length }}</span
+            >{{ shop.orders.length }}</span
           >
         </RouterLink>
       </nav>
@@ -111,7 +111,7 @@ function leaveStaff() {
         </div>
         <div class="topbar-right">
           <span class="demo-label">{{
-            staffArea ? "门店专属入口" : "本地体验版"
+            staffArea ? "门店专属入口" : "模拟支付版"
           }}</span>
           <template v-if="staffArea"
             ><LogoutButton v-if="auth.user" /><button

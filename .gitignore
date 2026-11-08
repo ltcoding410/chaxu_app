@@ -3,6 +3,7 @@ dist/
 target/
 .env
 .env.local
+backend/config/
 .playwright-cli/
 output/
 *.log

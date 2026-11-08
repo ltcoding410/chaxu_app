@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
       ...(env.FRONTEND_PORT
         ? { port: Number(env.FRONTEND_PORT), strictPort: true }
         : {}),
-      proxy: { "/api": { target: env.BACKEND_URL || "http://127.0.0.1:8080", changeOrigin: true } },
+      proxy: { "/api": { target: env.BACKEND_URL || "http://127.0.0.1:8082", changeOrigin: true } },
     },
   };
 });

@@ -3,19 +3,40 @@ import { computed } from "vue";
 import { Leaf, ArrowRight, Ticket, Gift } from "lucide-vue-next";
 import { useShop } from "../stores/shop";
 import { useAuth } from "../stores/auth";
+import {
+  minimumText,
+  money,
+  type Coupon,
+  type CouponTemplate,
+} from "../data/catalog";
 const auth = useAuth();
-import { templates, money } from "../data/catalog";
 const shop = useShop();
 const date = (time: number) =>
   new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit" }).format(
     time,
   );
-const coupons = computed(() =>
-  shop.state.coupons.map((c) => ({
-    ...c,
-    template: templates.find((t) => t.id === c.templateId)!,
-  })),
-);
+const templates = computed(() => shop.templates);
+const coupons = computed(() => shop.coupons);
+const countFor = (id: number) =>
+  shop.coupons.filter((coupon) => coupon.templateId === id).length;
+const canRedeem = (template: CouponTemplate) =>
+  shop.points >= template.pointsCost &&
+  countFor(template.id) < template.perUserLimit &&
+  template.remainingStock > 0;
+function buttonText(template: CouponTemplate) {
+  if (!auth.user) return "登录后兑换";
+  if (template.remainingStock <= 0) return "已兑完";
+  if (countFor(template.id) >= template.perUserLimit) return "已达兑换上限";
+  if (shop.points < template.pointsCost) return "积分不足";
+  return "立即兑换";
+}
+const statusText = (coupon: Coupon) =>
+  ({
+    AVAILABLE: "可使用",
+    LOCKED: "使用中",
+    USED: "已使用",
+    EXPIRED: "已过期",
+  })[coupon.status];
 </script>
 <template>
   <div class="standard-page">
@@ -34,7 +55,7 @@ const coupons = computed(() =>
         <p>实付每满 1 元积 1 分，让喜欢多一点回馈。</p>
       </div>
       <div class="member-points">
-        <span>可用积分</span><strong>{{ shop.state.points }}</strong
+        <span>可用积分</span><strong>{{ shop.points }}</strong
         ><span>我的优惠券 {{ shop.availableCoupons.length }} 张</span>
       </div>
     </section>
@@ -50,37 +71,26 @@ const coupons = computed(() =>
         <article v-for="t in templates" :key="t.id" class="coupon-card">
           <div class="coupon-amount">
             <small>¥</small>{{ t.discount / 100
-            }}<span>{{ t.description }}</span>
+            }}<span>{{ minimumText(t.minimum) }}</span>
           </div>
           <div class="coupon-content">
             <h3>{{ t.name }}</h3>
-            <p>兑换后 30 天内有效 · 每单限用一张</p>
+            <p>兑换后 {{ t.validDays }} 天内有效 · 每单限用一张</p>
             <div>
-              <strong>{{ t.cost }} <small>积分</small></strong
+              <strong>{{ t.pointsCost }} <small>积分</small></strong
               ><button
                 class="button secondary"
-                :disabled="
-                  !!auth.user && (shop.state.points < t.cost ||
-                  shop.state.coupons.filter((c) => c.templateId === t.id)
-                    .length >= 3)
-                "
+                :disabled="!!auth.user && !canRedeem(t)"
                 @click="shop.redeem(t.id)"
               >
-                {{
-                  !auth.user ? "登录后兑换" : shop.state.coupons.filter((c) => c.templateId === t.id)
-                    .length >= 3
-                    ? "已达兑换上限"
-                    : shop.state.points < t.cost
-                      ? "积分不足"
-                      : "立即兑换"
-                }}<ArrowRight :size="15" aria-hidden="true" />
+                {{ buttonText(t) }}<ArrowRight :size="15" aria-hidden="true" />
               </button>
             </div>
           </div>
         </article>
       </div>
       <p class="section-note">
-        每种券最多兑换 3 张；兑换后不退积分，券过期不返还。以上为本地体验规则。
+        每种券的兑换上限以卡面为准；兑换后不退积分，券过期不返还。以上规则由服务端校验。
       </p>
     </section>
     <div class="member-detail-grid">
@@ -95,22 +105,20 @@ const coupons = computed(() =>
           <p>用上方积分兑换一张优惠券吧。</p>
         </div>
         <article class="wallet-row" v-for="c in coupons" :key="c.id">
-          <span class="wallet-value">{{ money(c.template.discount) }}</span>
+          <span class="wallet-value">{{ money(c.discount) }}</span>
           <div>
-            <h3>{{ c.template.name }}</h3>
-            <p>{{ c.template.description }} · {{ date(c.expiresAt) }} 到期</p>
+            <h3>{{ c.name }}</h3>
+            <p>{{ minimumText(c.minimum) }} · {{ date(c.expiresAt) }} 到期</p>
           </div>
-          <span class="soft-tag">{{
-            c.used ? "已使用" : c.expiresAt <= Date.now() ? "已过期" : "可使用"
-          }}</span>
+          <span class="soft-tag">{{ statusText(c) }}</span>
         </article>
       </section>
       <section class="white-section" id="points">
         <div class="section-heading">
           <h2>积分足迹</h2>
-          <span class="muted">{{ shop.state.ledger.length }} 笔</span>
+          <span class="muted">{{ shop.ledger.length }} 笔</span>
         </div>
-        <div class="ledger-row" v-for="l in shop.state.ledger" :key="l.id">
+        <div class="ledger-row" v-for="l in shop.ledger" :key="l.id">
           <div>
             <h3>{{ l.label }}</h3>
             <p>{{ date(l.time) }}</p>
