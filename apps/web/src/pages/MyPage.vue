@@ -112,7 +112,10 @@ const complete = computed(
           ><ChevronRight :size="17" aria-hidden="true" />
         </summary>
         <div>
-          <p>茶序 · 城市花园店，营业时间 10:00–22:00。</p>
+          <p>
+            {{ shop.selectedStore?.name ?? "茶序 · 城市花园店" }}，营业时间
+            {{ shop.selectedStore?.openTime ?? "10:00" }}–{{ shop.selectedStore?.closeTime ?? "22:00" }}。
+          </p>
           <p>
             下单后可在“我的订单”查看取餐码与进度，状态为“待取餐”时请凭取餐码到店取茶。
           </p>

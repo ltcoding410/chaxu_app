@@ -23,6 +23,12 @@ CREATE TABLE IF NOT EXISTS product_options (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, product_id BIGINT NOT NULL, group_name VARCHAR(32) NOT NULL,
  name VARCHAR(48) NOT NULL, price_cents BIGINT DEFAULT 0 NOT NULL
 );
+CREATE TABLE IF NOT EXISTS stores (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(120) NOT NULL, address VARCHAR(255) NOT NULL,
+ latitude DECIMAL(9,6) NOT NULL, longitude DECIMAL(9,6) NOT NULL,
+ open_time VARCHAR(8) NOT NULL, close_time VARCHAR(8) NOT NULL,
+ status VARCHAR(24) DEFAULT 'OPEN' NOT NULL, sort_order INT DEFAULT 0 NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS coupon_templates (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL, points_cost BIGINT NOT NULL,
@@ -90,3 +96,7 @@ INSERT INTO product_options(id, product_id, group_name, name, price_cents) VALUE
  (203, 2, '甜度', '五分糖', 0), (204, 2, '加料', '珍珠', 200);
 INSERT INTO coupon_templates(id, name, points_cost, discount_cents, minimum_cents, valid_days, per_user_limit, remaining_stock)
  VALUES (1, '满 20 减 5', 100, 500, 2000, 30, 2, 100);
+INSERT INTO stores(id, name, address, latitude, longitude, open_time, close_time, status, sort_order) VALUES
+ (1, '茶序 · 城市花园店', '上海市黄浦区西藏中路 268 号', 31.230416, 121.473701, '10:00', '22:00', 'OPEN', 1),
+ (2, '茶序 · 静安寺店', '上海市静安区南京西路 1618 号', 31.223188, 121.445369, '09:30', '22:00', 'OPEN', 2),
+ (3, '茶序 · 徐家汇店', '上海市徐汇区虹桥路 1 号', 31.195100, 121.436400, '10:00', '23:00', 'OPEN', 3);

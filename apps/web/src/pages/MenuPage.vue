@@ -205,7 +205,7 @@ async function pay() {
             v-for="item in categories"
             :key="item"
             :to="{
-              path: '/',
+              path: '/menu',
               query: {
                 ...route.query,
                 category: item === '全部饮品' ? undefined : item,
@@ -259,7 +259,7 @@ async function pay() {
             class="button secondary"
             @click="
               search = '';
-              router.replace('/');
+              router.replace('/menu');
             "
           >
             查看全部饮品
@@ -275,7 +275,8 @@ async function pay() {
           <h2>到店自取</h2>
           <span class="soft-tag">免配送费</span>
         </div>
-        <p>城市花园店 · 约 10–15 分钟</p>
+        <p>{{ shop.selectedStore?.name ?? "门店待选择" }} · 约 10–15 分钟</p>
+        <RouterLink to="/" class="pickup-change">更换门店</RouterLink>
       </section>
       <section class="bag-card" id="shopping-bag">
         <div class="bag-heading">
@@ -428,8 +429,10 @@ async function pay() {
         <X :size="21" aria-hidden="true" />
       </button>
     </div>
-    <h2 id="checkout-title">到店自取 · 城市花园店</h2>
-    <p class="muted">约 10–15 分钟，制作完成后到店取茶。</p>
+    <h2 id="checkout-title">到店自取 · {{ shop.selectedStore?.name ?? "门店待选择" }}</h2>
+    <p class="muted">
+      约 10–15 分钟，制作完成后到 {{ shop.selectedStore?.name ?? "所选门店" }} 取茶。
+    </p>
     <div class="checkout-lines">
       <p v-for="line in shop.cart" :key="line.key">
         <span>{{ line.name }} × {{ line.quantity }}</span

@@ -43,12 +43,12 @@ mvn spring-boot:run
 | [快速开始](docs/快速开始.md) | 环境要求、启动命令、端口表 |
 | [配置说明](docs/配置说明.md) | 环境变量与端口矩阵 |
 | [部署指南](docs/部署指南.md) | Ubuntu 裸机 Nginx 8080、VMware NAT 端口转发 |
-| [数据库与迁移](docs/数据库与迁移.md) | 建库、Flyway V1–V4、备份恢复 |
+| [数据库与迁移](docs/数据库与迁移.md) | 建库、Flyway V1–V5、备份恢复 |
 | [接口与接入说明](docs/接口与接入说明.md) | 接口路径、字段、错误码 |
 | [注册登录与本地联调](docs/注册登录与本地联调.md) | 认证实现与联调排障 |
 | [测试与验收](docs/测试与验收.md) | 测试命令与验收清单 |
 
-[DESIGN.md](DESIGN.md) 记录页面视觉与交互约定，[PRODUCT.md](PRODUCT.md) 记录产品定位。历史文档在 [docs/history/](docs/history/)。
+[DESIGN.md](DESIGN.md) 记录页面视觉与交互约定，[PRODUCT.md](PRODUCT.md) 记录产品定位。
 
 ## 技术栈与目录
 
@@ -61,8 +61,8 @@ apps/web/src/
   styles.css      统一设计变量及响应式样式
 backend/
   src/main/java/com/chaxu/
-    admin/ auth/ catalog/ ordering/ payment/ membership/ coupon/ reporting/ common/
-  src/main/resources/db/migration/    Flyway V1–V4
+    admin/ auth/ catalog/ ordering/ payment/ membership/ coupon/ store/ reporting/ common/
+  src/main/resources/db/migration/    Flyway V1–V5
 docs/             项目文档
 ```
 

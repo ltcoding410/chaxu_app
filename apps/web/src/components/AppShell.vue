@@ -14,6 +14,7 @@ import {
 } from "lucide-vue-next";
 import { useShop } from "../stores/shop";
 import { useAuth } from "../stores/auth";
+import { storeStatusText } from "../data/catalog";
 import LogoutButton from "./LogoutButton.vue";
 const auth = useAuth();
 const canManageStore = computed(() => auth.isStaff);
@@ -38,6 +39,7 @@ watch(() => auth.loginNeeded, () => {
   router.push({ path: "/login", query: { redirect: route.fullPath } });
 });
 function active(to: string) {
+  if (to === "/") return ["/", "/menu"].includes(route.path);
   if (to === "/me") return ["/me", "/member"].includes(route.path);
   if (to.startsWith("/admin"))
     return (
@@ -90,7 +92,8 @@ function leaveStaff() {
       <div class="sidebar-bottom">
         <div class="store-note">
           <span class="status-dot"></span>好茶正在营业中<small
-            >每日 10:00 — 22:00</small
+            >每日 {{ shop.selectedStore?.openTime ?? "10:00" }} —
+            {{ shop.selectedStore?.closeTime ?? "22:00" }}</small
           >
         </div>
         <button
@@ -106,8 +109,12 @@ function leaveStaff() {
     <div class="main-shell">
       <header class="topbar">
         <div class="store-title">
-          <MapPin :size="18" aria-hidden="true" /><span>茶序 · 城市花园店</span
-          ><span class="open-label">{{ staffArea ? "店员端" : "营业中" }}</span>
+          <MapPin :size="18" aria-hidden="true" /><span>{{
+            staffArea ? "茶序 · 城市花园店" : shop.selectedStore?.name ?? "请先选择门店"
+          }}</span
+          ><span class="open-label">{{
+            staffArea ? "店员端" : storeStatusText(shop.selectedStore?.status ?? "OPEN")
+          }}</span>
         </div>
         <div class="topbar-right">
           <span class="demo-label">{{

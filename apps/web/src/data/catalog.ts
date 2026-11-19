@@ -31,6 +31,20 @@ export interface Category {
   name: string;
 }
 
+export type StoreStatus = "OPEN" | "CLOSED" | "PAUSED";
+
+export interface StoreInfo {
+  id: number;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  openTime: string;
+  closeTime: string;
+  status: StoreStatus;
+  distanceMeters: number | null;
+}
+
 export interface CouponTemplate {
   id: number;
   name: string;
@@ -119,6 +133,16 @@ export const money = (cents: number) =>
 
 export const minimumText = (cents: number) =>
   `满 ${cents % 100 === 0 ? cents / 100 : (cents / 100).toFixed(2)} 元可用`;
+
+export const storeStatusText = (status: StoreStatus) =>
+  ({ OPEN: "营业中", CLOSED: "休息中", PAUSED: "暂停营业" })[status] ?? "营业中";
+
+export const distanceText = (meters: number | null) =>
+  meters == null
+    ? "距离未知"
+    : meters < 1000
+      ? `约 ${meters} 米`
+      : `约 ${(meters / 1000).toFixed(1)} 公里`;
 
 export const orderStatusText = (status: OrderStatus) =>
   ({

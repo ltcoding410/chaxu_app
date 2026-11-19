@@ -9,6 +9,7 @@ import type {
   Ledger,
   Order,
   Product,
+  StoreInfo,
 } from "../data/catalog";
 import { api, useAuth } from "./auth";
 
@@ -26,6 +27,72 @@ export const useShop = defineStore("shop", () => {
   const adminStats = ref<AdminStats>({ revenue: 0, orderCount: 0, activeCount: 0 });
   const notice = ref("");
   const storageWarning = ref("");
+  const stores = ref<StoreInfo[]>([]);
+  const locating = ref(false);
+  const located = ref(false);
+
+  function storedStore(): StoreInfo | null {
+    try {
+      const value = JSON.parse(localStorage.getItem("chaxu-store") || "null");
+      return value && typeof value.id === "number" && typeof value.name === "string"
+        ? { ...value, distanceMeters: null }
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  const selectedStore = ref<StoreInfo | null>(storedStore());
+
+  function selectStore(store: StoreInfo) {
+    selectedStore.value = store;
+    try {
+      localStorage.setItem("chaxu-store", JSON.stringify(store));
+    } catch {
+      /* 存储不可用时仅当前页面保留所选门店 */
+    }
+  }
+
+  function browserCoordinates(): Promise<{ latitude: number; longitude: number } | null> {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(null), 9000);
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          clearTimeout(timer);
+          resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+        },
+        () => {
+          clearTimeout(timer);
+          resolve(null);
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
+      );
+    });
+  }
+
+  async function fetchStores(latitude?: number, longitude?: number) {
+    const query = latitude == null || longitude == null ? "" : `?latitude=${latitude}&longitude=${longitude}`;
+    stores.value = await api<StoreInfo[]>(`/api/stores${query}`);
+  }
+
+  async function loadStores() {
+    if (locating.value) return;
+    locating.value = true;
+    located.value = false;
+    try {
+      // 先按预设顺序渲染，定位被拒绝或超时也不阻塞选店流程。
+      await fetchStores();
+      const position = await browserCoordinates();
+      if (!position) return;
+      located.value = true;
+      await fetchStores(position.latitude, position.longitude);
+    } catch (error) {
+      stores.value = [];
+      tell(error instanceof Error ? error.message : "门店列表加载失败，请稍后重试。");
+    } finally {
+      locating.value = false;
+    }
+  }
 
   let timer: ReturnType<typeof setTimeout>;
   function tell(message: string) {
@@ -300,6 +367,10 @@ export const useShop = defineStore("shop", () => {
     adminStats,
     notice,
     storageWarning,
+    stores,
+    locating,
+    located,
+    selectedStore,
     total,
     count,
     availableCoupons,
@@ -307,6 +378,8 @@ export const useShop = defineStore("shop", () => {
     add,
     quantity,
     clear,
+    selectStore,
+    loadStores,
     redeem,
     checkout,
     advance,

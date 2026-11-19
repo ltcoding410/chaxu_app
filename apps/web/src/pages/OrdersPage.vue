@@ -88,7 +88,7 @@ async function reorder(order: Order) {
     <article class="order-card" v-for="order in orders" :key="order.id">
       <header>
         <div>
-          <h2>茶序 · 城市花园店</h2>
+          <h2>{{ shop.selectedStore?.name ?? "茶序 · 城市花园店" }}</h2>
           <p>{{ datetime(order.createdAt) }} · 到店自取</p>
         </div>
         <span class="soft-tag">{{ orderStatusText(order.status) }}</span>

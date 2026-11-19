@@ -29,7 +29,7 @@ public class SecurityConfiguration {
                 .logoutSuccessHandler((request, response, authentication) -> response.setStatus(204)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/health", "/api/products", "/api/categories",
-                    "/api/coupon-templates", "/api/csrf", "/api/auth/me").permitAll()
+                    "/api/coupon-templates", "/api/stores", "/api/csrf", "/api/auth/me").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "STAFF")
                 .requestMatchers("/api/**").authenticated()
