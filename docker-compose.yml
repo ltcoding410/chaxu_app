@@ -1,0 +1,44 @@
+# 一键启动：MySQL 8 + Spring Boot 应用
+# 用法：cp backend/.env.example .env && docker compose up -d
+# 首次启动 Spring Boot 自动执行 Flyway 迁移（V1~V5）建表
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "${DB_PASSWORD}"
+      MYSQL_DATABASE: chaxu
+      MYSQL_USER: chaxu_app
+      MYSQL_PASSWORD: "${DB_PASSWORD}"
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: ./backend
+    image: chaxu-api:0.1.0
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/chaxu?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai"
+      DB_USERNAME: chaxu_app
+      DB_PASSWORD: "${DB_PASSWORD}"
+      SERVER_PORT: "8082"
+      SESSION_COOKIE_SECURE: "false"   # 容器内 HTTP，生产 HTTPS 部署时改成 true
+      TZ: Asia/Shanghai
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseContainerSupport"
+    ports:
+      - "8082:8082"
+
+volumes:
+  mysql_data:

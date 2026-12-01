@@ -84,6 +84,6 @@ mvn test
 
 本地虚拟机验证用 VMware NAT + 端口转发（VMnet8，宿主 8080 → 虚拟机 8080），本机通过 `http://127.0.0.1:8080` 访问，步骤同样在部署指南中。
 
-> 仓库不再包含 Docker/Compose 方案：原 `deploy/` 目录与根目录 `.dockerignore` 已移至 `D:\ltcoding\docker_test\deploy`，与本项目部署无关。
+> 仓库同时提供 Docker/Compose 方案：根目录 `docker-compose.yml` 一键启动 MySQL 8 + Spring Boot 3.5.6（实验七新增），`backend/Dockerfile` 多阶段构建（`eclipse-temurin:21-jre-alpine`，含 HEALTHCHECK），`deploy/verify.sh` 部署验证脚本，`deploy/chaxu-api.service` systemd 开机自启模板。
 
 上线前至少完成：删除演示账号、配置 HTTPS 并把 `SESSION_COOKIE_SECURE` 改为 `true`、数据库定时备份。当前结算为模拟支付；退款、超时自动关单、审计与营销后台仍待实现。
