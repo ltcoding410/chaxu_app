@@ -23,23 +23,29 @@ class StoreLocatorIntegrationTest {
         mvc.perform(get("/api/stores"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.code").value("OK"))
-            .andExpect(jsonPath("$.data.length()").value(3))
+            .andExpect(jsonPath("$.data.length()").value(5))
             .andExpect(jsonPath("$.data[0].id").value(1))
             .andExpect(jsonPath("$.data[0].name").value("茶序 · 城市花园店"))
             .andExpect(jsonPath("$.data[0].openTime").value("10:00"))
             .andExpect(jsonPath("$.data[0].closeTime").value("22:00"))
             .andExpect(jsonPath("$.data[0].status").value("OPEN"))
-            .andExpect(jsonPath("$.data[0].distanceMeters").value(nullValue()));
+            .andExpect(jsonPath("$.data[0].distanceMeters").value(nullValue()))
+            .andExpect(jsonPath("$.data[4].id").value(5))
+            .andExpect(jsonPath("$.data[4].name").value("茶序 · 中山公园店"))
+            .andExpect(jsonPath("$.data[4].distanceMeters").value(nullValue()));
     }
 
     @Test void sortsNearestStoreFirstWithCoordinates() throws Exception {
         // 徐家汇店坐标：用户就站在店门口，应排在第一位，且距离为 0。
         mvc.perform(get("/api/stores").param("latitude", "31.195100").param("longitude", "121.436400"))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(5))
             .andExpect(jsonPath("$.data[0].id").value(3))
             .andExpect(jsonPath("$.data[0].distanceMeters").value(0))
             .andExpect(jsonPath("$.data[1].distanceMeters").isNumber())
-            .andExpect(jsonPath("$.data[2].distanceMeters").isNumber());
+            .andExpect(jsonPath("$.data[2].distanceMeters").isNumber())
+            .andExpect(jsonPath("$.data[3].distanceMeters").isNumber())
+            .andExpect(jsonPath("$.data[4].distanceMeters").isNumber());
     }
 
     @Test void rejectsIncompleteOrOutOfRangeCoordinates() throws Exception {

@@ -1,9 +1,9 @@
 # 多阶段构建：构建阶段 + 运行阶段（镜像更小）
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
-COPY backend/pom.xml .
+COPY pom.xml .
 RUN mvn -B dependency:go-offline          # 先拉依赖，利用 Docker 层缓存
-COPY backend/src ./src
+COPY src ./src
 RUN mvn -B -DskipTests clean package
 
 FROM eclipse-temurin:21-jre-alpine

@@ -1,6 +1,9 @@
 # 一键启动：MySQL 8 + Spring Boot 应用
 # 用法：cp backend/.env.example .env && docker compose up -d
 # 首次启动 Spring Boot 自动执行 Flyway 迁移（V1~V5）建表
+# 固定项目名：避免在中文/特殊字符目录下 clone 时 compose 无法推导项目名
+
+name: chaxu
 
 services:
   mysql:
