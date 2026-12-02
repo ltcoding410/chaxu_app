@@ -57,4 +57,9 @@ public class JdbcCatalogService implements CatalogService {
             available ? "ON_SALE" : "SOLD_OUT", productId);
         if (updated == 0) throw new java.util.NoSuchElementException("商品不存在");
     }
+
+    @Override
+    public int setAllAvailable(boolean available) {
+        return jdbc.update("UPDATE products SET status = ?", available ? "ON_SALE" : "SOLD_OUT");
+    }
 }

@@ -1,6 +1,8 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import type {
+  AdminCouponInput,
+  AdminCouponTemplate,
   AdminStats,
   CartLine,
   Category,
@@ -13,6 +15,18 @@ import type {
 } from "../data/catalog";
 import { api, useAuth } from "./auth";
 
+const emptyAdminStats = (): AdminStats => ({
+  revenue: 0,
+  orderCount: 0,
+  activeCount: 0,
+  todayRevenue: 0,
+  todayOrderCount: 0,
+  completedCount: 0,
+  cancelledCount: 0,
+  discountTotal: 0,
+  statusCounts: {},
+});
+
 export const useShop = defineStore("shop", () => {
   const auth = useAuth();
   const products = ref<Product[]>([]);
@@ -24,7 +38,8 @@ export const useShop = defineStore("shop", () => {
   const coupons = ref<Coupon[]>([]);
   const orders = ref<Order[]>([]);
   const adminOrders = ref<Order[]>([]);
-  const adminStats = ref<AdminStats>({ revenue: 0, orderCount: 0, activeCount: 0 });
+  const adminStats = ref<AdminStats>(emptyAdminStats());
+  const adminCoupons = ref<AdminCouponTemplate[]>([]);
   const notice = ref("");
   const storageWarning = ref("");
   const stores = ref<StoreInfo[]>([]);
@@ -197,12 +212,14 @@ export const useShop = defineStore("shop", () => {
   async function loadAdmin() {
     if (!auth.isStaff) return;
     try {
-      const [list, stats] = await Promise.all([
+      const [list, stats, couponList] = await Promise.all([
         api<Order[]>("/api/admin/orders"),
         api<AdminStats>("/api/admin/stats"),
+        api<AdminCouponTemplate[]>("/api/admin/coupons"),
       ]);
       adminOrders.value = list;
       adminStats.value = stats;
+      adminCoupons.value = couponList;
     } catch (error) {
       tell(error instanceof Error ? error.message : "门店数据加载失败，请稍后重试。");
     }
@@ -218,7 +235,8 @@ export const useShop = defineStore("shop", () => {
         coupons.value = [];
         orders.value = [];
         adminOrders.value = [];
-        adminStats.value = { revenue: 0, orderCount: 0, activeCount: 0 };
+        adminStats.value = emptyAdminStats();
+        adminCoupons.value = [];
         return;
       }
       void refreshMember();
@@ -354,6 +372,50 @@ export const useShop = defineStore("shop", () => {
     }
   }
 
+  async function setAllProducts(available: boolean) {
+    if (!auth.isStaff) return tell("仅授权店员可以管理商品。");
+    if (!await staffAllowed()) return;
+    try {
+      await api<number>("/api/admin/products/availability", { available });
+      await Promise.all([loadCatalog(), loadAdmin()]);
+      tell(available ? "全部饮品已恢复在售。" : "全部饮品已标记售罄。");
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "商品状态更新失败，请稍后重试。");
+    }
+  }
+
+  async function saveCoupon(id: number | null, body: AdminCouponInput) {
+    if (!auth.isStaff) {
+      tell("仅授权店员可以管理优惠券。");
+      return false;
+    }
+    if (!await staffAllowed()) return false;
+    try {
+      await api<AdminCouponTemplate>(
+        id == null ? "/api/admin/coupons" : `/api/admin/coupons/${id}`,
+        body,
+      );
+      await loadAdmin();
+      tell(id == null ? "优惠券模板已创建。" : "优惠券模板已更新。");
+      return true;
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "优惠券保存失败，请稍后重试。");
+      return false;
+    }
+  }
+
+  async function setCouponEnabled(id: number, enabled: boolean) {
+    if (!auth.isStaff) return tell("仅授权店员可以管理优惠券。");
+    if (!await staffAllowed()) return;
+    try {
+      await api<AdminCouponTemplate>(`/api/admin/coupons/${id}/enabled`, { enabled });
+      await loadAdmin();
+      tell(enabled ? "优惠券已启用。" : "优惠券已停用。");
+    } catch (error) {
+      tell(error instanceof Error ? error.message : "优惠券状态更新失败，请稍后重试。");
+    }
+  }
+
   return {
     products,
     categories,
@@ -365,6 +427,7 @@ export const useShop = defineStore("shop", () => {
     orders,
     adminOrders,
     adminStats,
+    adminCoupons,
     notice,
     storageWarning,
     stores,
@@ -384,6 +447,9 @@ export const useShop = defineStore("shop", () => {
     checkout,
     advance,
     toggleProduct,
+    setAllProducts,
+    saveCoupon,
+    setCouponEnabled,
     loadAdmin,
     refreshOrders,
     refreshMember,

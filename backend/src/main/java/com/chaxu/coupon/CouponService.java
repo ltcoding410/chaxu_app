@@ -2,6 +2,8 @@ package com.chaxu.coupon;
 
 import com.chaxu.membership.MembershipService;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -23,6 +25,10 @@ public class CouponService {
 
     public record Coupon(long id, long templateId, String name, long discount, long minimum, String status,
                          long expiresAt) {}
+
+    public record AdminTemplate(long id, String name, long pointsCost, long discount, long minimum, int validDays,
+                                int perUserLimit, int remainingStock, boolean enabled, Long startsAt, Long endsAt,
+                                long issuedCount, long usedCount, long availableCount) {}
 
     public record RedeemResult(Coupon coupon, long points) {}
 
@@ -46,6 +52,42 @@ public class CouponService {
             """, (rs, row) -> new Template(rs.getLong("id"), rs.getString("name"),
             rs.getLong("points_cost"), rs.getLong("discount_cents"), rs.getLong("minimum_cents"),
             rs.getInt("valid_days"), rs.getInt("per_user_limit"), rs.getInt("remaining_stock")));
+    }
+
+    public List<AdminTemplate> allTemplates() {
+        return adminTemplates("");
+    }
+
+    @Transactional
+    public AdminTemplate createTemplate(CouponContracts.TemplateInput body) {
+        validate(body);
+        long id = insertKey("""
+            INSERT INTO coupon_templates(name, points_cost, discount_cents, minimum_cents, valid_days,
+              remaining_stock, per_user_limit, enabled, starts_at, ends_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)
+            """, body.name().trim(), body.pointsCost(), body.discount(), body.minimum(), body.validDays(),
+            body.remainingStock(), body.perUserLimit(), body.enabled() == null || body.enabled());
+        return adminTemplate(id);
+    }
+
+    @Transactional
+    public AdminTemplate updateTemplate(long id, CouponContracts.TemplateInput body) {
+        validate(body);
+        int updated = jdbc.update("""
+            UPDATE coupon_templates SET name = ?, points_cost = ?, discount_cents = ?, minimum_cents = ?,
+              valid_days = ?, remaining_stock = ?, per_user_limit = ?, enabled = ?
+            WHERE id = ?
+            """, body.name().trim(), body.pointsCost(), body.discount(), body.minimum(), body.validDays(),
+            body.remainingStock(), body.perUserLimit(), body.enabled() == null || body.enabled(), id);
+        if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "优惠券模板不存在");
+        return adminTemplate(id);
+    }
+
+    @Transactional
+    public AdminTemplate setEnabled(long id, boolean enabled) {
+        int updated = jdbc.update("UPDATE coupon_templates SET enabled = ? WHERE id = ?", enabled, id);
+        if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "优惠券模板不存在");
+        return adminTemplate(id);
     }
 
     public List<Coupon> myCoupons(long userId) {
@@ -137,6 +179,45 @@ public class CouponService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "兑换请求重复，请刷新后重试");
         }
         return new RedeemResult(coupon(couponId, userId), balance);
+    }
+
+    private List<AdminTemplate> adminTemplates(String where, Object... args) {
+        Object[] params = new Object[args.length + 1];
+        params[0] = Timestamp.from(Instant.now());
+        System.arraycopy(args, 0, params, 1, args.length);
+        return jdbc.query("""
+            SELECT t.id, t.name, t.points_cost, t.discount_cents, t.minimum_cents, t.valid_days,
+                   t.per_user_limit, t.remaining_stock, t.enabled, t.starts_at, t.ends_at,
+                   (SELECT COUNT(*) FROM user_coupons c WHERE c.template_id = t.id) AS issued_count,
+                   (SELECT COUNT(*) FROM user_coupons c WHERE c.template_id = t.id AND c.status = 'USED')
+                     AS used_count,
+                   (SELECT COUNT(*) FROM user_coupons c
+                    WHERE c.template_id = t.id AND c.status = 'AVAILABLE' AND c.expires_at > ?)
+                     AS available_count
+            FROM coupon_templates t
+            """ + where + " ORDER BY t.id DESC",
+            (rs, row) -> mapAdminTemplate(rs), params);
+    }
+
+    private AdminTemplate adminTemplate(long id) {
+        List<AdminTemplate> rows = adminTemplates(" WHERE t.id = ?", id);
+        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "优惠券模板不存在");
+        return rows.getFirst();
+    }
+
+    private static AdminTemplate mapAdminTemplate(ResultSet rs) throws SQLException {
+        Timestamp startsAt = rs.getTimestamp("starts_at");
+        Timestamp endsAt = rs.getTimestamp("ends_at");
+        return new AdminTemplate(rs.getLong("id"), rs.getString("name"), rs.getLong("points_cost"),
+            rs.getLong("discount_cents"), rs.getLong("minimum_cents"), rs.getInt("valid_days"),
+            rs.getInt("per_user_limit"), rs.getInt("remaining_stock"), rs.getBoolean("enabled"),
+            startsAt == null ? null : startsAt.getTime(), endsAt == null ? null : endsAt.getTime(),
+            rs.getLong("issued_count"), rs.getLong("used_count"), rs.getLong("available_count"));
+    }
+
+    private static void validate(CouponContracts.TemplateInput body) {
+        if (body.minimum() < body.discount())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "使用门槛不能低于券面额");
     }
 
     private Coupon coupon(long couponId, long userId) {

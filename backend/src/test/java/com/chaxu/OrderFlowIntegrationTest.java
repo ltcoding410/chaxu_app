@@ -87,6 +87,11 @@ class OrderFlowIntegrationTest {
         assertEquals(3500, stats.revenue());
         assertEquals(2, stats.orderCount());
         assertEquals(1, stats.activeCount());
+        assertEquals(1, stats.completedCount());
+        assertEquals(0, stats.cancelledCount());
+        assertEquals(500, stats.discountTotal());
+        assertEquals(1, stats.statusCounts().get("PAID"));
+        assertEquals(1, stats.statusCounts().get("COMPLETED"));
 
         catalog.setAvailable(1, false);
         assertFalse(catalog.products().stream().filter(product -> product.id() == 1).findFirst()

@@ -1,11 +1,13 @@
 # 部署指南（DEPLOY）
 
-本文是仓库唯一的部署说明，可从零复现。两种形态任选其一：
+本文是仓库唯一的部署说明，可从零复现。两种形态任选其一，**按从简到繁排列**：
 
-| 方式 | 适用 | 对外入口 | 依赖 |
-| --- | --- | --- | --- |
-| A. Docker Compose | 任意装有 Docker 的机器，最快验证 | `http://<主机>:8082`（容器端口） | Docker 20.10+ / Compose v2 |
-| B. Ubuntu 裸机 + Nginx | 正式部署（课程验收形态） | `http://127.0.0.1:8080`（VMware NAT 转发） | Ubuntu、JDK 21、Nginx、MySQL 8 |
+| 顺序 | 方式 | 适用 | 对外入口 | 依赖 |
+| --- | --- | --- | --- | --- |
+| 先看 | **方式一（A）Docker Compose** | 最简单，适合第一次部署或快速验证 | `http://<主机>:8082`（容器端口） | Docker 20.10+ / Compose v2 |
+| 再看 | **方式二（B）Ubuntu 裸机 + Nginx** | 正式部署（课程验收形态） | `http://127.0.0.1:8080`（VMware NAT 转发） | Ubuntu、JDK 21、Nginx、MySQL 8 |
+
+> 推荐顺序：先用方式一跑通，确认镜像、迁移和接口都正常；需要长期运行或按课程要求部署到虚拟机时，再走方式二。
 
 两种方式共用同一份后端 jar（`chaxu-api-0.1.0.jar`）与同一套 Flyway 迁移（V1–V5），区别只在数据库来源与前端托管方式。
 
@@ -14,12 +16,12 @@
 ## 0. 前置条件
 
 - 代码：`git clone https://github.com/ltcoding410/chaxu_app.git`
-- 环境版本：Node.js 20.19+ 或 22.12+、Java 21、Maven 3.6.3+（方式 A 不需要本机装 Java/Maven，镜像内构建）
+- 环境版本：Node.js 20.19+ 或 22.12+、Java 21、Maven 3.6.3+（方式一不需要本机装 Java/Maven，镜像内构建）
 - 后端唯一配置是 `backend/src/main/resources/application.yml`，没有 profile；`DB_PASSWORD` 必须通过环境变量提供，缺失会启动失败。
 
 ---
 
-## 方式 A：Docker Compose（从零启动）
+## 方式一（A）：Docker Compose（最简单，从零启动）
 
 ### A1. 准备环境
 
@@ -77,7 +79,7 @@ docker compose down -v          # 停止并删除数据（含数据库）
 
 ---
 
-## 方式 B：Ubuntu 裸机 + Nginx（正式部署）
+## 方式二（B）：Ubuntu 裸机 + Nginx（正式部署）
 
 适用场景：VMware 里的 Ubuntu 虚拟机，部署后用本机浏览器访问 `http://127.0.0.1:8080`。
 

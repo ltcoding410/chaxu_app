@@ -10,6 +10,7 @@ import {
   UserRound,
   LayoutDashboard,
   Package,
+  Ticket,
   LogOut,
   ShieldCheck,
 } from "lucide-vue-next";
@@ -36,6 +37,7 @@ const customerLinks = [
 const staffLinks = [
   { to: "/admin", label: "订单处理", icon: LayoutDashboard },
   { to: "/admin?tab=products", label: "商品管理", icon: Package },
+  { to: "/admin?tab=coupons", label: "券管理", icon: Ticket },
 ];
 const links = computed(() =>
   staffArea.value ? staffLinks : customerLinks,
@@ -48,13 +50,13 @@ function active(to: string) {
   if (to === "/") return route.path === "/";
   if (to === "/menu") return ["/menu", "/stores"].includes(route.path);
   if (to === "/me") return ["/me", "/member"].includes(route.path);
-  if (to.startsWith("/admin"))
-    return (
-      route.path === "/admin" &&
-      (to.includes("products")
-        ? route.query.tab === "products"
-        : route.query.tab !== "products")
-    );
+  if (to.startsWith("/admin")) {
+    if (route.path !== "/admin") return false;
+    const tab = String(route.query.tab ?? "");
+    if (to.includes("products")) return tab === "products";
+    if (to.includes("coupons")) return tab === "coupons";
+    return tab !== "products" && tab !== "coupons";
+  }
   return route.path === to;
 }
 function leaveStaff() {

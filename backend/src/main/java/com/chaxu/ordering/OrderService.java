@@ -16,6 +16,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,7 +39,9 @@ public class OrderService {
     public record OrderView(long id, String orderNo, String pickupCode, String status, long total, long discount,
                             long paid, long earned, long createdAt, List<ItemView> items, String customer) {}
 
-    public record Stats(long revenue, long orderCount, long activeCount) {}
+    public record Stats(long revenue, long orderCount, long activeCount, long todayRevenue, long todayOrderCount,
+                        long completedCount, long cancelledCount, long discountTotal,
+                        Map<String, Long> statusCounts) {}
 
     private record PricedLine(long productId, long variantId, List<Long> optionIds, String name, String spec,
                               String specJson, long unitPrice, int quantity) {}
@@ -248,7 +251,33 @@ public class OrderService {
         long active = jdbc.queryForObject("""
             SELECT COUNT(*) FROM orders WHERE status IN ('PAID', 'PREPARING', 'READY')
             """, Long.class);
-        return new Stats(revenue, count, active);
+        long completed = jdbc.queryForObject("SELECT COUNT(*) FROM orders WHERE status = 'COMPLETED'", Long.class);
+        long cancelled = jdbc.queryForObject("SELECT COUNT(*) FROM orders WHERE status = 'CANCELLED'", Long.class);
+        long discount = jdbc.queryForObject("""
+            SELECT COALESCE(SUM(discount_cents), 0) FROM orders
+            WHERE status IN ('PAID', 'PREPARING', 'READY', 'COMPLETED')
+            """, Long.class);
+
+        ZoneId zone = ZoneId.of("Asia/Shanghai");
+        LocalDate today = LocalDate.now(zone);
+        Timestamp dayStart = Timestamp.from(today.atStartOfDay(zone).toInstant());
+        Timestamp dayEnd = Timestamp.from(today.plusDays(1).atStartOfDay(zone).toInstant());
+        long todayRevenue = jdbc.queryForObject("""
+            SELECT COALESCE(SUM(paid_cents), 0) FROM orders
+            WHERE paid_at >= ? AND paid_at < ? AND status IN ('PAID', 'PREPARING', 'READY', 'COMPLETED')
+            """, Long.class, dayStart, dayEnd);
+        long todayOrders = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM orders WHERE created_at >= ? AND created_at < ? AND status <> 'CANCELLED'
+            """, Long.class, dayStart, dayEnd);
+
+        Map<String, Long> statusCounts = new LinkedHashMap<>();
+        for (String status : List.of("PENDING_PAYMENT", "PAID", "PREPARING", "READY", "COMPLETED", "CANCELLED"))
+            statusCounts.put(status, 0L);
+        jdbc.query("SELECT status, COUNT(*) AS total FROM orders GROUP BY status", rs -> {
+            statusCounts.put(rs.getString("status"), rs.getLong("total"));
+        });
+        return new Stats(revenue, count, active, todayRevenue, todayOrders, completed, cancelled, discount,
+            statusCounts);
     }
 
     private VariantRow loadVariant(long productId, long variantId) {

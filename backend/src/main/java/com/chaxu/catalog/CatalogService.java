@@ -19,4 +19,6 @@ public interface CatalogService {
     List<Product> products();
 
     void setAvailable(long productId, boolean available);
+
+    int setAllAvailable(boolean available);
 }

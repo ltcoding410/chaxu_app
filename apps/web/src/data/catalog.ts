@@ -122,6 +122,32 @@ export interface AdminStats {
   revenue: number;
   orderCount: number;
   activeCount: number;
+  todayRevenue: number;
+  todayOrderCount: number;
+  completedCount: number;
+  cancelledCount: number;
+  discountTotal: number;
+  statusCounts: Record<string, number>;
+}
+
+export interface AdminCouponTemplate extends CouponTemplate {
+  enabled: boolean;
+  startsAt: number | null;
+  endsAt: number | null;
+  issuedCount: number;
+  usedCount: number;
+  availableCount: number;
+}
+
+export interface AdminCouponInput {
+  name: string;
+  pointsCost: number;
+  discount: number;
+  minimum: number;
+  validDays: number;
+  perUserLimit: number;
+  remainingStock: number;
+  enabled: boolean;
 }
 
 export const money = (cents: number) =>
