@@ -276,7 +276,7 @@ async function pay() {
           <span class="soft-tag">免配送费</span>
         </div>
         <p>{{ shop.selectedStore?.name ?? "门店待选择" }} · 约 10–15 分钟</p>
-        <RouterLink to="/" class="pickup-change">更换门店</RouterLink>
+        <RouterLink to="/stores" class="pickup-change">更换门店</RouterLink>
       </section>
       <section class="bag-card" id="shopping-bag">
         <div class="bag-heading">

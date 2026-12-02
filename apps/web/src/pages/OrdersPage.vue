@@ -51,7 +51,7 @@ async function reorder(order: Order) {
       spec: item.spec,
       price: item.price,
     });
-  await router.push("/");
+  await router.push("/menu");
 }
 </script>
 <template>

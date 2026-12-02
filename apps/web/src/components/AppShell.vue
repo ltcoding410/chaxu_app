@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import {
   Leaf,
   MapPin,
+  House,
   Coffee,
   ClipboardList,
   UserRound,
@@ -22,8 +23,13 @@ const shop = useShop(),
   route = useRoute(),
   router = useRouter();
 const staffArea = computed(() => route.meta.staffArea === true);
+// 首页悬浮购物袋会占据底部，提示条需要上移避免遮挡。
+const raisedToast = computed(
+  () => !staffArea.value && route.path === "/" && shop.count > 0,
+);
 const customerLinks = [
-  { to: "/", label: "在线点单", icon: Coffee },
+  { to: "/", label: "首页", icon: House },
+  { to: "/menu", label: "在线点单", icon: Coffee },
   { to: "/orders", label: "我的订单", icon: ClipboardList },
   { to: "/me", label: "我的", icon: UserRound },
 ];
@@ -39,7 +45,8 @@ watch(() => auth.loginNeeded, () => {
   router.push({ path: "/login", query: { redirect: route.fullPath } });
 });
 function active(to: string) {
-  if (to === "/") return ["/", "/menu"].includes(route.path);
+  if (to === "/") return route.path === "/";
+  if (to === "/menu") return ["/menu", "/stores"].includes(route.path);
   if (to === "/me") return ["/me", "/member"].includes(route.path);
   if (to.startsWith("/admin"))
     return (
@@ -112,7 +119,7 @@ function leaveStaff() {
           <MapPin :size="18" aria-hidden="true" /><span>{{
             staffArea ? "茶序 · 城市花园店" : shop.selectedStore?.name ?? "请先选择门店"
           }}</span
-          ><span class="open-label">{{
+          ><span v-if="staffArea || shop.selectedStore" class="open-label">{{
             staffArea ? "店员端" : storeStatusText(shop.selectedStore?.status ?? "OPEN")
           }}</span>
         </div>
@@ -162,7 +169,13 @@ function leaveStaff() {
         }}</RouterLink
       >
     </nav>
-    <div class="toast" role="status" aria-live="polite" v-show="shop.notice">
+    <div
+      class="toast"
+      :class="{ 'toast-raised': raisedToast }"
+      role="status"
+      aria-live="polite"
+      v-show="shop.notice"
+    >
       {{ shop.notice }}
     </div>
     <p v-if="shop.storageWarning" class="storage-warning" role="alert">

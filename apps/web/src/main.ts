@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
+import HomePage from "./pages/HomePage.vue";
 import MenuPage from "./pages/MenuPage.vue";
 import StoreSelectPage from "./pages/StoreSelectPage.vue";
 import MemberPage from "./pages/MemberPage.vue";
@@ -18,13 +19,14 @@ const pinia = createPinia();
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", component: StoreSelectPage, meta: { title: "选择门店" } },
+    { path: "/", component: HomePage, meta: { title: "首页" } },
+    { path: "/stores", component: StoreSelectPage, meta: { title: "选择门店" } },
     {
       path: "/menu",
       component: MenuPage,
       meta: { title: "在线点单" },
       // 未选门店不允许直接进入点单页，先回到选店面板。
-      beforeEnter: () => (useShop(pinia).selectedStore ? true : "/"),
+      beforeEnter: () => (useShop(pinia).selectedStore ? true : "/stores"),
     },
     { path: "/login", component: AuthPage, meta: { title: "登录与注册" } },
     { path: "/member", component: MemberPage, meta: { title: "会员中心" } },
