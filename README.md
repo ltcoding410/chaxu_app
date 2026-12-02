@@ -59,8 +59,11 @@ mvn spring-boot:run
 | [接口与接入说明](docs/接口与接入说明.md) | 接口路径、字段、错误码 |
 | [注册登录与本地联调](docs/注册登录与本地联调.md) | 认证实现与联调排障 |
 | [测试与验收](docs/测试与验收.md) | 测试命令与验收清单 |
+| [实验报告](docs/实验报告/) | 课程实验一至八的 Word 报告（.docx，归档材料） |
 
 [DESIGN.md](DESIGN.md) 记录页面视觉与交互约定，[PRODUCT.md](PRODUCT.md) 记录产品定位。
+
+`docs/实验报告/` 下按实验顺序存放 8 个 `.docx` 文件，命名格式为 `24110741067刘涛 实验N.docx`（N 为一至八）。该目录仅作实验材料归档，不参与项目文档的维护约定。
 
 ## 技术栈
 
@@ -87,7 +90,7 @@ backend/
   src/main/resources/db/migration/    Flyway V1–V5
 deploy/           verify.sh 验证脚本、chaxu-api.service systemd 模板
 docker-compose.yml / backend/Dockerfile
-docs/             项目文档（部署见根目录 DEPLOY.md）
+docs/             项目文档（部署见根目录 DEPLOY.md）；实验报告/ 为课程实验 Word 归档
 ```
 
 前端为单一工程的不同路由，复用状态与设计系统；使用自研轻量组件，未引入 Vant / Element Plus。
